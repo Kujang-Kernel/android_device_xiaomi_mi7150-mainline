@@ -39,6 +39,7 @@ jobs:
           p="mm/Kconfig"
           s=open(p).read()
           s=s.replace("\tdepends on ASHMEM_C\n", "", 1) if "\tdepends on ASHMEM_C\n" in s else s
+          s=s.replace("depends on MEMFD_CREATE && ASHMEM_C", "depends on MEMFD_CREATE")
           s=s.replace("\tdepends on !ASHMEM_C\n", "", 1) if "\tdepends on !ASHMEM_C\n" in s else s
           open(p,"w").write(s)
           PY
