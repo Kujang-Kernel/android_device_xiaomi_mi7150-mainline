@@ -50,7 +50,7 @@ jobs:
           ./scripts/kconfig/merge_config.sh -O out out/.config \
             ../configs/fragments/android-base-pre/common.config \
             ../configs/fragments/android-base-pre/arm64.config \
-            ../kernel/configs/b/android-6.12/android-base.config \
+            kernel/configs/b/android-6.12/android-base.config \
             ../configs/fragments/android-base-conditional/CONFIG_ARM64-y.config \
             ../configs/fragments/common.config \
             ../configs/fragments/y/fbcon.config \
