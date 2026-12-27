@@ -1,0 +1,74 @@
+name: Compile SM7150 Mainline 6.18 (sweet)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          ref: lineage-24.0
+          path: device
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm libelf-dev bc bison flex libssl-dev
+
+      - name: Clone kernel v6.18.0 + config fragments
+        run: |
+          git clone --depth=1 --branch v6.18.0 https://github.com/sm7150-mainline/linux.git kernel
+          git clone --depth=1 --branch lineage-24.0 https://github.com/LineageOS/android_kernel_mainline_configs.git configs
+
+      - name: Apply Android patches
+        working-directory: kernel
+        run: |
+          BASE=https://android.googlesource.com/kernel/common-patches/+/refs/heads/main-kernel/android-mainline
+          for P in \
+            ANDROID-usb-gadget-configfs-Add-Uevent-to-notify-userspace.patch \
+            ANDROID-mm-memfd-ashmem-shim-Introduce-shim-layer.patch \
+            ANDROID-mm-shmem-Use-memfd-ashmem-shim-ioctl-handler.patch; do
+            echo "Applying $P"
+            curl -fsSL "$BASE/$P?format=TEXT" | base64 -d | git apply -v
+          done
+          # LineageOS README: drop ASHMEM_C dependency for MEMFD_ASHMEM_SHIM
+          python3 - <<'PY'
+          p="mm/Kconfig"
+          s=open(p).read()
+          s=s.replace("\tdepends on ASHMEM_C\n", "", 1) if "\tdepends on ASHMEM_C\n" in s else s
+          s=s.replace("\tdepends on !ASHMEM_C\n", "", 1) if "\tdepends on !ASHMEM_C\n" in s else s
+          open(p,"w").write(s)
+          PY
+
+      - name: Make configs
+        working-directory: kernel
+        run: |
+          make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 defconfig efi.config sm7150.config
+          ./scripts/kconfig/merge_config.sh -O out out/.config \
+            ../configs/fragments/android-base-pre/common.config \
+            ../configs/fragments/android-base-pre/arm64.config \
+            ../kernel/configs/b/android-6.12/android-base.config \
+            ../configs/fragments/android-base-conditional/CONFIG_ARM64-y.config \
+            ../configs/fragments/common.config \
+            ../configs/fragments/y/fbcon.config \
+            ../configs/fragments/n/disable-clang-hardening-features.config \
+            ../configs/fragments/n/faster-build-time.config \
+            ../device/kconfigs/fixups.config
+          make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
+          grep -E 'CONFIG_DRM_PANEL_SAMSUNG_AMS667YR01|CONFIG_SND_SOC_AW88261|CONFIG_MEMFD_ASHMEM_SHIM' out/.config
+
+      - name: Build Image + modules
+        working-directory: kernel
+        run: |
+          make -j"$(nproc --all)" O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 Image modules
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm7150-mainline-618-sweet
+          path: |
+            kernel/out/arch/arm64/boot/Image
+            kernel/out/.config
