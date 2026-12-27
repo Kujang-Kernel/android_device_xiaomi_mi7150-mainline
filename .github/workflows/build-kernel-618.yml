@@ -43,6 +43,13 @@ jobs:
           open(p,"w").write(s)
           PY
 
+      - name: Fetch AOSP android-base.config fragment
+        run: |
+          mkdir -p kernel/kernel/configs/b/android-6.12
+          curl -fsSL "https://android.googlesource.com/kernel/configs/+/913729eace78ee9daf74191725ba5b053e1e8ccf/b/android-6.12/android-base.config?format=TEXT" \
+            | base64 -d > kernel/kernel/configs/b/android-6.12/android-base.config
+          wc -l kernel/kernel/configs/b/android-6.12/android-base.config
+
       - name: Make configs
         working-directory: kernel
         run: |
