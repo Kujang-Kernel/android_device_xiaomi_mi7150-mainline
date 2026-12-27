@@ -1,0 +1,33 @@
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+
+install_symlink {
+    name: "symlink_firmware_sweet",
+    vendor: true,
+    installed_location: "firmware/qcom/sm7150/xiaomi/sweet",
+    symlink_target: "/odm/firmware/qcom/sm7150/xiaomi/sweet",
+}
+
+prebuilt_firmware {
+    name: "firmware_sweet_ipa_fws.mbn",
+    src: "vendor/xiaomi/sweet/proprietary/vendor/firmware/ipa_fws.mbn",
+    filename_from_src: true,
+    device_specific: true,
+    sub_dir: "qcom/sm7150/xiaomi/sweet",
+}
+
+install_symlink {
+    name: "symlink_firmware_sweet_ipa_fws.mbn",
+    device_specific: true,
+    installed_location: "firmware/qcom/sm7150/xiaomi/sweet/ipa_fws.mbn",
+    symlink_target: "/odm/etc/firmware/qcom/sm7150/xiaomi/sweet/ipa_fws.mbn",
+}
+
+phony {
+    name: "all_symlink_firmware_sweet",
+    required: [
+        "symlink_firmware_sweet",
+        "symlink_firmware_sweet_ipa_fws.mbn",
+    ],
+}
