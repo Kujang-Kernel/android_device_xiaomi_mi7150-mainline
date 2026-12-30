@@ -55,8 +55,8 @@ jobs:
 
       - name: Apply Kujang ROCCET
         run: |
-          cp features/roccet/net/ipv4/tcp_roccet.c kernel/net/ipv4/
-          (cd kernel && git apply -v ../patches/0001-roccet.patch)
+          cp device/features/roccet/net/ipv4/tcp_roccet.c kernel/net/ipv4/
+          (cd kernel && git apply -v ../device/patches/0001-roccet.patch)
 
       - name: Make configs
         working-directory: kernel
