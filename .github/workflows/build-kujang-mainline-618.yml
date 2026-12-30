@@ -44,12 +44,10 @@ jobs:
             ../configs/fragments/y/fbcon.config \
             ../configs/fragments/n/disable-clang-hardening-features.config \
             ../configs/fragments/n/faster-build-time.config
-          cat >> ../out/.config <<'CFG'
-CONFIG_LOCALVERSION="-Kujang-Mainline"
-CONFIG_TCP_CONG_ROCCET=y
-CONFIG_DEFAULT_ROCCET=y
-CONFIG_DEFAULT_TCP_CONG="roccet"
-CFG
+          echo 'CONFIG_LOCALVERSION="-Kujang-Mainline"' >> ../out/.config
+          echo 'CONFIG_TCP_CONG_ROCCET=y' >> ../out/.config
+          echo 'CONFIG_DEFAULT_ROCCET=y' >> ../out/.config
+          echo 'CONFIG_DEFAULT_TCP_CONG="roccet"' >> ../out/.config
           make -j"$(nproc --all)" O=../out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
           grep -E 'CONFIG_DEFAULT_TCP_CONG|CONFIG_TCP_CONG_ROCCET|CONFIG_LOCALVERSION|CONFIG_DRM_PANEL_SAMSUNG_AMS667YR01|CONFIG_MEMFD_ASHMEM_SHIM' ../out/.config
           make -j"$(nproc --all)" O=../out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 Image modules
