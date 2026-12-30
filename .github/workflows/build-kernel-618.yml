@@ -2,6 +2,8 @@ name: Compile SM7150 Mainline 6.18 (sweet)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [lineage-24.0]
 
 jobs:
   build:
