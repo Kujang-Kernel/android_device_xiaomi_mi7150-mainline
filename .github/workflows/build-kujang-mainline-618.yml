@@ -62,3 +62,5 @@ CFG
             out/arch/arm64/boot/Image
             out/.config
             out/modules.builtin
+
+# re-register workflow_dispatch
