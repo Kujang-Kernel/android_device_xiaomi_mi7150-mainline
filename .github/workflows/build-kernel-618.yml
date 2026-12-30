@@ -20,7 +20,7 @@ jobs:
 
       - name: Clone kernel v6.18.0 + config fragments
         run: |
-          git clone --depth=1 --branch v6.18.0 https://github.com/sm7150-mainline/linux.git kernel
+          git clone --depth=1 --branch v6.18 https://github.com/sm7150-mainline/linux.git kernel
           git clone --depth=1 --branch lineage-24.0 https://github.com/LineageOS/android_kernel_mainline_configs.git configs
 
       - name: Apply Android patches
@@ -51,6 +51,11 @@ jobs:
             | base64 -d > kernel/kernel/configs/b/android-6.12/android-base.config
           wc -l kernel/kernel/configs/b/android-6.12/android-base.config
 
+      - name: Apply Kujang ROCCET
+        run: |
+          cp features/roccet/net/ipv4/tcp_roccet.c kernel/net/ipv4/
+          (cd kernel && git apply -v ../patches/0001-roccet.patch)
+
       - name: Make configs
         working-directory: kernel
         run: |
@@ -65,7 +70,14 @@ jobs:
             ../configs/fragments/n/disable-clang-hardening-features.config \
             ../configs/fragments/n/faster-build-time.config \
             ../device/kconfigs/fixups.config
+          cat >> out/.config <<'CFG'
+CONFIG_LOCALVERSION="-Kujang-Mainline"
+CONFIG_TCP_CONG_ROCCET=y
+CONFIG_DEFAULT_ROCCET=y
+CONFIG_DEFAULT_TCP_CONG="roccet"
+CFG
           make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
+          grep -E 'CONFIG_DEFAULT_TCP_CONG|CONFIG_TCP_CONG_ROCCET|CONFIG_LOCALVERSION' out/.config
           grep -E 'CONFIG_DRM_PANEL_SAMSUNG_AMS667YR01|CONFIG_SND_SOC_AW88261|CONFIG_MEMFD_ASHMEM_SHIM' out/.config
 
       - name: Build Image + modules
