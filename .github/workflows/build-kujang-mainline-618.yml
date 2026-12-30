@@ -1,0 +1,64 @@
+name: Build Kujang SM7150 Mainline 6.18 + ROCCET
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          ref: lineage-24.0
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm bc bison flex libssl-dev libelf-dev curl
+
+      - name: Clone sm7150-mainline/linux v6.18 + config fragments
+        run: |
+          git clone --depth=1 --branch v6.18 https://github.com/sm7150-mainline/linux.git kernel
+          git clone --depth=1 --branch lineage-24.0 https://github.com/LineageOS/android_kernel_mainline_configs.git configs
+          BASE=https://android.googlesource.com/kernel/common-patches/+/refs/heads/main-kernel/android-mainline
+          for P in ANDROID-usb-gadget-configfs-Add-Uevent-to-notify-userspace.patch ANDROID-mm-memfd-ashmem-shim-Introduce-shim-layer.patch ANDROID-mm-shmem-Use-memfd-ashmem-shim-ioctl-handler.patch; do
+            curl -fsSL "$BASE/$P?format=TEXT" | base64 -d | (cd kernel && git apply -v)
+          done
+          mkdir -p kernel/kernel/configs/b/android-6.12
+          curl -fsSL "https://android.googlesource.com/kernel/configs/+/913729eace78ee9daf74191725ba5b053e1e8ccf/b/android-6.12/android-base.config?format=TEXT" \
+            | base64 -d > kernel/kernel/configs/b/android-6.12/android-base.config
+
+      - name: Apply ROCCET
+        run: |
+          cp features/roccet/net/ipv4/tcp_roccet.c kernel/net/ipv4/
+          (cd kernel && git apply -v ../patches/0001-roccet.patch)
+
+      - name: Build Image + modules
+        run: |
+          cd kernel
+          make O=../out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 \
+            defconfig efi.config sm7150.config \
+            kernel/configs/b/android-6.12/android-base.config \
+            ../configs/fragments/common.config \
+            ../configs/fragments/y/fbcon.config \
+            ../configs/fragments/n/disable-clang-hardening-features.config \
+            ../configs/fragments/n/faster-build-time.config
+          cat >> ../out/.config <<'CFG'
+CONFIG_LOCALVERSION="-Kujang-Mainline"
+CONFIG_TCP_CONG_ROCCET=y
+CONFIG_DEFAULT_ROCCET=y
+CONFIG_DEFAULT_TCP_CONG="roccet"
+CFG
+          make -j"$(nproc --all)" O=../out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
+          grep -E 'CONFIG_DEFAULT_TCP_CONG|CONFIG_TCP_CONG_ROCCET|CONFIG_LOCALVERSION|CONFIG_DRM_PANEL_SAMSUNG_AMS667YR01|CONFIG_MEMFD_ASHMEM_SHIM' ../out/.config
+          make -j"$(nproc --all)" O=../out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 Image modules
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kujang-SM7150-Mainline-618
+          path: |
+            out/arch/arm64/boot/Image
+            out/.config
+            out/modules.builtin
